@@ -959,7 +959,7 @@ select.field { cursor:pointer; }
   margin:12px auto 16px; display:block; cursor:pointer;
 }
 .mob-ctx-body { padding:0 18px 40px; }
-.mob-font-list { display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:190px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:2px; }
+.mob-font-list { display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:132px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:2px; }
 .mob-font-btn { padding:12px 8px; border:1.5px solid var(--border); border-radius:10px; background:#fff; font-size:1.05rem; color:var(--txt); cursor:pointer; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-tap-highlight-color:transparent; }
 .mob-font-btn.active { border-color:var(--red); color:var(--red); background:var(--red-dim); }
 .mob-ctx-title {
@@ -1008,6 +1008,18 @@ select.field { cursor:pointer; }
     max-height:calc(100vh - 52px - var(--mob-tb-h) - 72px);
     max-height:calc(100dvh - 52px - var(--mob-tb-h) - 72px);
   }
+  /* While an edit sheet is open, fit the shirt in the space above it */
+  body.ctx-open .canvas-area {
+    min-height:0; justify-content:flex-start;
+    height:calc(100vh - 52px); height:calc(100dvh - 52px);
+    padding:8px 12px calc(var(--ctx-h, 0px) + 8px);
+    overflow:hidden;
+  }
+  body.ctx-open #labCanvas {
+    max-height:calc(100vh - 52px - var(--ctx-h, 0px) - 24px);
+    max-height:calc(100dvh - 52px - var(--ctx-h, 0px) - 24px);
+  }
+  body.ctx-open .canvas-area > :not(.canvas-wrap) { display:none; }
 
   /* Topbar mobile adjustments */
   .topbar-title { display:none; }
@@ -5386,6 +5398,7 @@ function toggleLayerStyle(style) {
   l[style] = !l[style];
   const cap = style.charAt(0).toUpperCase() + style.slice(1);
   document.getElementById('prop' + cap)?.classList.toggle('active', l[style]);
+  document.getElementById('mobProp' + cap)?.classList.toggle('active', l[style]);
   drawAll(); syncT();
 }
 
@@ -6793,8 +6806,19 @@ function openMobCtxSheet(mode) {
 
   mobSyncCtx();
   sheet.classList.add('open');
+  mobFitCanvasAboveSheet(sheet);
+}
+function mobFitCanvasAboveSheet(sheet) {
+  const fit = () => {
+    if (!sheet.classList.contains('open')) return;
+    document.documentElement.style.setProperty('--ctx-h', sheet.offsetHeight + 'px');
+    document.body.classList.add('ctx-open');
+    requestAnimationFrame(() => { drawAll(); });
+  };
+  fit(); setTimeout(fit, 380);
 }
 function closeMobCtxSheet() {
+  document.body.classList.remove('ctx-open');
   document.getElementById('mobCtxSheet')?.classList.remove('open');
 }
 
