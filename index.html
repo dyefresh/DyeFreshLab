@@ -959,6 +959,9 @@ select.field { cursor:pointer; }
   margin:12px auto 16px; display:block; cursor:pointer;
 }
 .mob-ctx-body { padding:0 18px 40px; }
+.mob-font-list { display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:190px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:2px; }
+.mob-font-btn { padding:12px 8px; border:1.5px solid var(--border); border-radius:10px; background:#fff; font-size:1.05rem; color:var(--txt); cursor:pointer; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-tap-highlight-color:transparent; }
+.mob-font-btn.active { border-color:var(--red); color:var(--red); background:var(--red-dim); }
 .mob-ctx-title {
   font-family:var(--font-label); font-size:.7rem; font-weight:600;
   letter-spacing:.14em; text-transform:uppercase; color:var(--txt3);
@@ -1631,6 +1634,10 @@ select.field { cursor:pointer; }
         <input class="field" id="mobPropText" type="text" style="width:100%;font-size:1rem;" oninput="mobUpdateText(this.value)">
       </div>
       <div style="margin-bottom:10px;">
+        <div class="mob-ctx-label" style="margin-bottom:5px;">Font</div>
+        <div id="mobFontList" class="mob-font-list"></div>
+      </div>
+      <div style="margin-bottom:10px;">
         <div class="mob-ctx-label" style="margin-bottom:5px;">Style</div>
         <div class="text-style-btns">
           <button type="button" class="style-btn" id="mobPropBold" title="Bold" onclick="toggleLayerStyle('bold')"><b>B</b></button>
@@ -1654,6 +1661,8 @@ select.field { cursor:pointer; }
       <div class="mob-ctx-label" style="margin-bottom:10px;">Shirt Color</div>
       <div id="mobColorGrid" style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;max-height:180px;overflow-y:auto;"></div>
     </div>
+
+    <button type="button" class="mob-sheet-close" style="margin-top:18px;" onclick="closeMobCtxSheet()">Close</button>
 
   </div>
 </div>
@@ -6796,6 +6805,12 @@ function openMobTextColor() { openMobCtxSheet('textcolor'); }
 function mobPickColor()     { openMobCtxSheet('color'); }
 
 
+
+function buildMobFontList(cur){
+  const el=document.getElementById('mobFontList'); const sel=document.getElementById('propFont'); if(!el||!sel) return;
+  el.innerHTML=[...sel.options].map(o=>`<button type="button" class="mob-font-btn${o.value===cur?' active':''}" style="font-family:'${o.value}',sans-serif" onclick="mobPickFont('${o.value.replace(/'/g,"\\'")}')">${o.textContent}</button>`).join('');
+}
+function mobPickFont(f){ applyPropFont(f); buildMobFontList(f); }
 const MOB_TEXT_COLORS=['#ffffff','#000000','#d92b14','#f97316','#facc15','#22c55e','#0ea5e9','#2563eb','#7c3aed','#ec4899','#9ca3af','#78350f','#1b2a4a','#14532d','#fde68a','#f5d0c5'];
 function buildMobTextSwatches(cur){
   const el=document.getElementById('mobTextSwatches'); if(!el) return;
@@ -6839,6 +6854,7 @@ function mobSyncCtx() {
     if(mobPropColor) mobPropColor.value = l.color || '#000000';
     if(mobPropColorHex) mobPropColorHex.value = l.color || '#000000';
     buildMobTextSwatches(l.color || '#000000');
+    buildMobFontList(l.font || 'Oswald');
     // Sync style buttons
     ['bold','italic','underline','uppercase'].forEach(s => {
       const btn = document.getElementById('mobProp' + s.charAt(0).toUpperCase() + s.slice(1));
