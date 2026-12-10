@@ -4379,7 +4379,7 @@ function drawLayer(layer) {
 
     if (shape === 'normal') {
       const m = ctx.measureText(displayText);
-      layer.w = m.width + 4;
+      layer.w = m.width + 4 + (layer.italic ? effectiveSize * 0.12 : 0);
       layer.h = effectiveSize * 1.35;
 
       // Centre transform
@@ -6820,6 +6820,8 @@ function mobFitCanvasAboveSheet(sheet) {
 function closeMobCtxSheet() {
   document.body.classList.remove('ctx-open');
   document.getElementById('mobCtxSheet')?.classList.remove('open');
+  // Canvas just changed size: redraw and re-place the floating handles
+  requestAnimationFrame(() => requestAnimationFrame(() => { drawAll(); updateMobUI(); }));
 }
 
 function openMobTransform() { openMobCtxSheet('transform'); }
