@@ -931,6 +931,11 @@ select.field { cursor:pointer; }
 }
 .mob-view-card img { width:100%; aspect-ratio:5/6; object-fit:contain; border-radius:8px; background:#f4f4f4; }
 .mob-view-card.active { border-color:var(--red); color:var(--red); }
+
+.mob-swatch-row { display:grid; grid-template-columns:repeat(8,1fr); gap:8px; }
+.mob-swatch { aspect-ratio:1; border-radius:50%; border:2px solid #d0d0d0; padding:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.mob-swatch.active { border-color:var(--red); box-shadow:0 0 0 2px #fff inset; outline:2px solid var(--red); }
+.mob-color-native { width:48px; height:44px; padding:2px; border:2px solid #d0d0d0; border-radius:10px; background:#fff; cursor:pointer; }
 .mob-empty { grid-column:1 / -1; text-align:center; padding:20px 0; font-size:.8rem; color:var(--txt3); }
 .mob-sheet-close {
   display:block; width:100%; margin-top:14px; padding:13px;
@@ -1636,9 +1641,10 @@ select.field { cursor:pointer; }
       </div>
       <div>
         <div class="mob-ctx-label" style="margin-bottom:5px;">Color</div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <input type="color" id="mobPropColor" style="width:44px;height:36px;border:none;cursor:pointer;background:none;" oninput="mobUpdateTextColor(this.value)">
-          <input class="field" id="mobPropColorHex" type="text" maxlength="7" style="flex:1;font-size:.9rem;" oninput="mobUpdateTextColorHex(this.value)">
+        <div id="mobTextSwatches" class="mob-swatch-row"></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px;">
+          <input type="color" id="mobPropColor" class="mob-color-native" oninput="mobUpdateTextColor(this.value)" aria-label="Custom color">
+          <input class="field" id="mobPropColorHex" type="text" maxlength="7" style="flex:1;font-size:16px;" placeholder="#ffffff" oninput="mobUpdateTextColorHex(this.value)">
         </div>
       </div>
     </div>
@@ -6789,6 +6795,12 @@ function openMobTextEdit()  { openMobCtxSheet('text'); }
 function openMobTextColor() { openMobCtxSheet('textcolor'); }
 function mobPickColor()     { openMobCtxSheet('color'); }
 
+
+const MOB_TEXT_COLORS=['#ffffff','#000000','#d92b14','#f97316','#facc15','#22c55e','#0ea5e9','#2563eb','#7c3aed','#ec4899','#9ca3af','#78350f','#1b2a4a','#14532d','#fde68a','#f5d0c5'];
+function buildMobTextSwatches(cur){
+  const el=document.getElementById('mobTextSwatches'); if(!el) return;
+  el.innerHTML=MOB_TEXT_COLORS.map(c=>`<button type="button" class="mob-swatch${c.toLowerCase()===(cur||'').toLowerCase()?' active':''}" style="background:${c}" aria-label="${c}" onclick="mobUpdateTextColor('${c}');buildMobTextSwatches('${c}')"></button>`).join('');
+}
 // Sync mobile sliders from current layer state
 function mobSyncCtx() {
   const l = S.layers.find(x => x.id === S.activeLayer);
@@ -6826,6 +6838,7 @@ function mobSyncCtx() {
     if(mobPropText) mobPropText.value = l.text || '';
     if(mobPropColor) mobPropColor.value = l.color || '#000000';
     if(mobPropColorHex) mobPropColorHex.value = l.color || '#000000';
+    buildMobTextSwatches(l.color || '#000000');
     // Sync style buttons
     ['bold','italic','underline','uppercase'].forEach(s => {
       const btn = document.getElementById('mobProp' + s.charAt(0).toUpperCase() + s.slice(1));
