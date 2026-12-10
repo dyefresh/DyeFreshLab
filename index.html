@@ -936,6 +936,16 @@ select.field { cursor:pointer; }
 .mob-swatch { aspect-ratio:1; border-radius:50%; border:2px solid #d0d0d0; padding:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .mob-swatch.active { border-color:var(--red); box-shadow:0 0 0 2px #fff inset; outline:2px solid var(--red); }
 .mob-color-native { width:48px; height:44px; padding:2px; border:2px solid #d0d0d0; border-radius:10px; background:#fff; cursor:pointer; }
+.mob-layer-hint { font-size:.75rem; color:var(--txt3); margin:-6px 0 12px; }
+.mob-layer-list { display:flex; flex-direction:column; gap:8px; }
+.mob-layer-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border:2px solid var(--border); border-radius:12px; background:#fff; }
+.mob-layer-row.active { border-color:var(--red); background:var(--red-dim); }
+.mob-layer-thumb { width:44px; height:44px; flex:none; border-radius:8px; background:#e9e9e9 center/contain no-repeat; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.2rem; color:var(--txt2); }
+.mob-layer-name { flex:1; min-width:0; font-size:.85rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mob-layer-btns { display:flex; gap:6px; flex:none; }
+.mob-layer-btn { width:40px; height:40px; border:1.5px solid var(--border); border-radius:10px; background:#fff; font-size:1rem; color:var(--txt); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.mob-layer-btn:active:not(:disabled) { background:var(--red-dim); border-color:var(--red); }
+.mob-layer-btn:disabled { opacity:.3; }
 .mob-empty { grid-column:1 / -1; text-align:center; padding:20px 0; font-size:.8rem; color:var(--txt3); }
 .mob-sheet-close {
   display:block; width:100%; margin-top:14px; padding:13px;
@@ -1574,6 +1584,9 @@ select.field { cursor:pointer; }
         <button type="button" class="mob-tab" onclick="mobOpenTab('color')">
           <span class="sh-icon">🎨</span><span>Shirt Color</span>
         </button>
+        <button type="button" class="mob-tab" style="grid-column:1 / -1;" onclick="mobOpenTab('layers')">
+          <span class="sh-icon">🗂</span><span>Layers</span>
+        </button>
       </div>
       <button type="button" class="mob-sheet-close" onclick="closeMobSheet()">Close</button>
     </div>
@@ -1599,6 +1612,16 @@ select.field { cursor:pointer; }
         <span>Choose artwork</span>
         <span class="mob-upload-sub">PNG, JPG, SVG. Transparent PNGs work best.</span>
       </button>
+    </div>
+
+    <!-- LAYERS tab -->
+    <div class="mob-pane" id="mobPane-layers">
+      <div class="mob-pane-head">
+        <button type="button" class="mob-back" onclick="mobBackToMain()">← Back</button>
+        <span class="mob-pane-title">Layers</span>
+      </div>
+      <div class="mob-layer-hint">Top of the list sits in front. Use the arrows to move a layer.</div>
+      <div id="mobLayerList" class="mob-layer-list"></div>
     </div>
 
     <!-- SHIRT VIEWS tab -->
@@ -6717,6 +6740,7 @@ function mobShowPane(name) {
     p.classList.toggle('active', p.id === 'mobPane-' + name);
   });
   if (name === 'views') buildMobViewGrid();
+  if (name === 'layers') buildMobLayerList();
   const box = document.querySelector('#mobSheet .mob-sheet');
   if (box) box.scrollTop = 0;
 }
@@ -6737,6 +6761,43 @@ function mobBackToMain() { mobShowPane('main'); }
 document.getElementById('mobSheet')?.addEventListener('click', e => {
   if (e.target === e.currentTarget) closeMobSheet();
 });
+
+
+// ── LAYERS: reorder (later in S.layers = drawn on top) ────────────────────
+function moveLayer(id, dir) {
+  const i = S.layers.findIndex(l => l.id === id); if (i < 0) return;
+  let j = dir === 'front' ? S.layers.length - 1 : dir === 'back' ? 0 : i + (dir === 'up' ? 1 : -1);
+  j = Math.max(0, Math.min(S.layers.length - 1, j));
+  if (j === i) return;
+  const [l] = S.layers.splice(i, 1); S.layers.splice(j, 0, l);
+  drawAll(); buildMobLayerList();
+  if (typeof renderLayerList === 'function') renderLayerList();
+}
+function mobSelectLayer(id) {
+  S.activeLayer = id; drawAll(); buildMobLayerList(); updateMobUI();
+  if (typeof renderLayerList === 'function') renderLayerList();
+}
+function buildMobLayerList() {
+  const el = document.getElementById('mobLayerList'); if (!el) return;
+  if (!S.layers.length) { el.innerHTML = '<div class="mob-empty">No layers yet. Add text or artwork first.</div>'; return; }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const n = S.layers.length;
+  el.innerHTML = [...S.layers].map((l, i) => ({l, i})).reverse().map(({l, i}) => {
+    const isText = l.type === 'text';
+    const thumb = isText ? 'T' : '';
+    const bg = !isText && l.image && l.image.src ? ` style="background-image:url('${l.image.src}')"` : '';
+    const name = isText ? (l.text || 'Text') : (l.label || 'Image');
+    return `<div class="mob-layer-row${l.id === S.activeLayer ? ' active' : ''}">
+      <div class="mob-layer-thumb"${bg} onclick="mobSelectLayer(${l.id})">${thumb}</div>
+      <div class="mob-layer-name" onclick="mobSelectLayer(${l.id})">${esc(name)}</div>
+      <div class="mob-layer-btns">
+        <button type="button" class="mob-layer-btn" aria-label="Bring forward" onclick="moveLayer(${l.id},'up')" ${i === n - 1 ? 'disabled' : ''}>▲</button>
+        <button type="button" class="mob-layer-btn" aria-label="Send backward" onclick="moveLayer(${l.id},'down')" ${i === 0 ? 'disabled' : ''}>▼</button>
+        <button type="button" class="mob-layer-btn" aria-label="Bring to front" onclick="moveLayer(${l.id},'front')" ${i === n - 1 ? 'disabled' : ''}>⤒</button>
+        <button type="button" class="mob-layer-btn" aria-label="Send to back" onclick="moveLayer(${l.id},'back')" ${i === 0 ? 'disabled' : ''}>⤓</button>
+      </div></div>`;
+  }).join('');
+}
 
 // Shirt views: thumbnails of every view available for the current color
 function buildMobViewGrid() {
