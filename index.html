@@ -1520,7 +1520,7 @@ select.field { cursor:pointer; }
     </div>
     <!-- Selection state: shown when a layer is active -->
     <div id="mtbSel" style="display:none;">
-      <button class="mob-tb-btn" onclick="closeMobCtxSheet()">
+      <button class="mob-tb-btn" onclick="mobBackToTools()">
         <span class="tb-icon">←</span>Back
       </button>
       <div class="mob-tb-sep"></div>
@@ -6824,6 +6824,17 @@ function closeMobCtxSheet() {
 
 function openMobTransform() { openMobCtxSheet('transform'); }
 function openMobRotate()    { openMobCtxSheet('rotate'); }
+function openMobTextStyle() {
+  openMobCtxSheet('text');
+  setTimeout(() => document.getElementById('mobPropBold')?.scrollIntoView({block:'nearest'}), 60);
+}
+function mobBackToTools() {
+  closeMobCtxSheet();
+  S.activeLayer = null;
+  drawAll(); updateMobUI();
+  if (typeof renderLayerList === 'function') renderLayerList();
+  if (typeof syncT === 'function') syncT();
+}
 function openMobTextEdit()  { openMobCtxSheet('text'); }
 function openMobTextColor() { openMobCtxSheet('textcolor'); }
 function mobPickColor()     { openMobCtxSheet('color'); }
