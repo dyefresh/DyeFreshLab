@@ -884,6 +884,54 @@ select.field { cursor:pointer; }
 }
 .mob-sheet-upload:active { background:#333; border-color:#333; color:#fff; }
 .mob-sheet-upload .sh-icon { font-size:22px; }
+
+/* Add sheet: tab menu ("main section") + one pane per tab */
+.mob-sheet { max-height:82vh; overflow-y:auto; }
+.mob-pane { display:none; }
+.mob-pane.active { display:block; }
+.mob-tab-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.mob-tab {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:8px; padding:20px 10px; border-radius:14px; text-align:center;
+  border:1.5px solid var(--border); background:#fff; cursor:pointer;
+  font-family:var(--font-body); font-size:.78rem; font-weight:600; color:var(--txt);
+  -webkit-tap-highlight-color:transparent;
+  transition:border-color .15s, background .15s, color .15s;
+}
+.mob-tab:active { border-color:var(--red); background:var(--red-dim); color:var(--red); }
+.mob-tab .sh-icon { font-size:28px; line-height:1; }
+.mob-pane-head { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.mob-back {
+  border:none; background:var(--surface); color:var(--txt2);
+  font-family:var(--font-label); font-size:.75rem; font-weight:600;
+  letter-spacing:.08em; text-transform:uppercase;
+  padding:9px 14px; border-radius:10px; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.mob-pane-title { font-family:var(--font-display); font-size:1.4rem; letter-spacing:.04em; }
+.mob-text-input { width:100%; font-size:16px; resize:none; line-height:1.4; }
+.mob-pane-cta { width:100%; margin-top:12px; padding:14px; font-size:.9rem; }
+.mob-upload-btn {
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  width:100%; padding:30px 16px; border-radius:14px; cursor:pointer;
+  border:2px dashed var(--border); background:var(--surface);
+  font-family:var(--font-body); font-size:.95rem; font-weight:700; color:var(--txt);
+  -webkit-tap-highlight-color:transparent;
+}
+.mob-upload-btn:active { border-color:var(--red); background:var(--red-dim); }
+.mob-upload-btn .sh-icon { font-size:34px; line-height:1; }
+.mob-upload-sub { font-size:.72rem; font-weight:500; color:var(--txt3); }
+.mob-view-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.mob-view-card {
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  padding:8px; border-radius:12px; background:#fff; cursor:pointer;
+  border:2px solid var(--border);
+  font-family:var(--font-body); font-size:.75rem; font-weight:600; color:var(--txt);
+  -webkit-tap-highlight-color:transparent;
+}
+.mob-view-card img { width:100%; aspect-ratio:5/6; object-fit:contain; border-radius:8px; background:#f4f4f4; }
+.mob-view-card.active { border-color:var(--red); color:var(--red); }
+.mob-empty { grid-column:1 / -1; text-align:center; padding:20px 0; font-size:.8rem; color:var(--txt3); }
 .mob-sheet-close {
   display:block; width:100%; margin-top:14px; padding:13px;
   background:var(--surface); border:none; border-radius:12px;
@@ -922,24 +970,35 @@ select.field { cursor:pointer; }
   .mob-toolbar { display:flex; }
   .mob-fab { display:flex; }
 
-  /* Full-bleed layout */
+  /* Full-bleed layout: the product is centered horizontally and vertically
+     in the space between the top bar and the bottom toolbar */
+  :root { --mob-tb-h: 66px; }
   .lab-wrap {
     display:block;
+    height:auto; max-height:none; overflow:visible;
     min-height:calc(100vh - 52px);
+    min-height:calc(100dvh - 52px);
   }
   .canvas-area {
-    padding:0; background:var(--surface);
-    min-height:calc(100vh - 52px - 60px); /* minus topbar + toolbar */
-    display:flex; align-items:flex-start; justify-content:center;
-    padding-top:16px; padding-bottom:72px; /* space for toolbar */
+    background:var(--surface);
+    width:100%;
+    min-height:calc(100vh - 52px);
+    min-height:calc(100dvh - 52px);
+    display:flex; flex-direction:column;
+    align-items:center;      /* horizontal centre (column flex) */
+    justify-content:center;  /* vertical centre */
+    padding:12px 12px calc(var(--mob-tb-h) + 12px);
   }
   .canvas-wrap {
+    margin:0 auto;
     border-radius:8px;
     box-shadow:0 2px 20px rgba(0,0,0,.12);
   }
   #labCanvas {
-    max-height:calc(100vh - 52px - 60px - 32px);
+    margin:0 auto;
     max-width:calc(100vw - 24px);
+    max-height:calc(100vh - 52px - var(--mob-tb-h) - 72px);
+    max-height:calc(100dvh - 52px - var(--mob-tb-h) - 72px);
   }
 
   /* Topbar mobile adjustments */
@@ -1474,42 +1533,62 @@ select.field { cursor:pointer; }
 <!-- Mobile FAB (+ button) -->
 <button class="mob-fab" id="mobFab" onclick="openMobSheet()" title="Add design element">＋</button>
 
-<!-- Mobile "Start Designing" bottom sheet -->
+<!-- Mobile "Add" sheet: main tab menu, one pane per tab -->
 <div class="mob-sheet-overlay" id="mobSheet">
   <div class="mob-sheet">
-    <span class="mob-sheet-handle"></span>
-    <div class="mob-sheet-title">Start Designing</div>
-    <button class="mob-sheet-btn mob-sheet-upload" onclick="document.getElementById('uploadInput').click();closeMobSheet()">
-      <span class="sh-icon">☁</span>
-      <span style="font-size:.85rem;font-weight:700;">Upload Image or Art</span>
-    </button>
-    <div class="mob-sheet-grid">
-      <button class="mob-sheet-btn" onclick="closeMobSheet();document.getElementById('textInput').focus();document.getElementById('textInput').scrollIntoView({behavior:'smooth'});">
-        <span class="sh-icon">T</span>
-        <span>Add Text</span>
-      </button>
-      <button class="mob-sheet-btn" onclick="closeMobSheet();mobPickColor()">
-        <span class="sh-icon">🎨</span>
-        <span>Change Color</span>
-      </button>
-      <button class="mob-sheet-btn" onclick="closeMobSheet();mobPickView('front')">
-        <span class="sh-icon">👕</span>
-        <span>View Front</span>
-      </button>
-      <button class="mob-sheet-btn" onclick="closeMobSheet();mobPickView('back')">
-        <span class="sh-icon">↩</span>
-        <span>View Back</span>
-      </button>
-    </div>
-    <!-- Quick text add field -->
-    <div style="margin-top:14px;">
-      <div style="font-size:.7rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--txt3);margin-bottom:6px;">Quick Add Text</div>
-      <div style="display:flex;gap:8px;">
-        <input id="mobTextInput" class="field" type="text" placeholder="Type text here…" style="flex:1;font-size:.95rem;">
-        <button class="btn-primary" style="padding:10px 16px;" onclick="mobAddText()">Add</button>
+    <span class="mob-sheet-handle" onclick="closeMobSheet()"></span>
+
+    <!-- MAIN SECTION: all tabs -->
+    <div class="mob-pane active" id="mobPane-main">
+      <div class="mob-sheet-title">Add to Your Design</div>
+      <div class="mob-tab-grid">
+        <button type="button" class="mob-tab" onclick="mobOpenTab('text')">
+          <span class="sh-icon">T</span><span>Add Text</span>
+        </button>
+        <button type="button" class="mob-tab" onclick="mobOpenTab('art')">
+          <span class="sh-icon">🖼</span><span>Upload Image or Art</span>
+        </button>
+        <button type="button" class="mob-tab" onclick="mobOpenTab('views')">
+          <span class="sh-icon">👕</span><span>Shirt Views</span>
+        </button>
+        <button type="button" class="mob-tab" onclick="mobOpenTab('color')">
+          <span class="sh-icon">🎨</span><span>Shirt Color</span>
+        </button>
       </div>
+      <button type="button" class="mob-sheet-close" onclick="closeMobSheet()">Close</button>
     </div>
-    <button class="mob-sheet-close" onclick="closeMobSheet()">Cancel</button>
+
+    <!-- ADD TEXT tab -->
+    <div class="mob-pane" id="mobPane-text">
+      <div class="mob-pane-head">
+        <button type="button" class="mob-back" onclick="mobBackToMain()">← Back</button>
+        <span class="mob-pane-title">Add Text</span>
+      </div>
+      <textarea id="mobTextInput" class="field mob-text-input" rows="3" placeholder="Enter text here. Press Enter for a new line."></textarea>
+      <button type="button" class="btn-primary mob-pane-cta" onclick="mobAddText()">Add To Design</button>
+    </div>
+
+    <!-- UPLOAD IMAGE OR ART tab -->
+    <div class="mob-pane" id="mobPane-art">
+      <div class="mob-pane-head">
+        <button type="button" class="mob-back" onclick="mobBackToMain()">← Back</button>
+        <span class="mob-pane-title">Upload Image or Art</span>
+      </div>
+      <button type="button" class="mob-upload-btn" onclick="document.getElementById('uploadInput').click()">
+        <span class="sh-icon">☁</span>
+        <span>Choose artwork</span>
+        <span class="mob-upload-sub">PNG, JPG, SVG. Transparent PNGs work best.</span>
+      </button>
+    </div>
+
+    <!-- SHIRT VIEWS tab -->
+    <div class="mob-pane" id="mobPane-views">
+      <div class="mob-pane-head">
+        <button type="button" class="mob-back" onclick="mobBackToMain()">← Back</button>
+        <span class="mob-pane-title">Shirt Views</span>
+      </div>
+      <div class="mob-view-grid" id="mobViewGrid"></div>
+    </div>
   </div>
 </div>
 
@@ -6603,15 +6682,61 @@ function dupeSel() {
 }
 
 // ── MOBILE SHEET / FAB ────────────────────────────────────────────────────
-function openMobSheet() {
+// The Add sheet has a main section (all tabs) and one pane per tab. Finishing
+// a tab (text added, art chosen, view picked) returns to the main section.
+function mobShowPane(name) {
+  document.querySelectorAll('#mobSheet .mob-pane').forEach(p => {
+    p.classList.toggle('active', p.id === 'mobPane-' + name);
+  });
+  if (name === 'views') buildMobViewGrid();
+  const box = document.querySelector('#mobSheet .mob-sheet');
+  if (box) box.scrollTop = 0;
+}
+function openMobSheet(tab) {
+  mobShowPane(typeof tab === 'string' ? tab : 'main');
   document.getElementById('mobSheet').classList.add('open');
 }
 function closeMobSheet() {
   document.getElementById('mobSheet').classList.remove('open');
+  mobShowPane('main');
 }
+function mobOpenTab(name) {
+  if (name === 'color') { closeMobSheet(); mobPickColor(); return; }
+  mobShowPane(name);
+}
+function mobBackToMain() { mobShowPane('main'); }
 // Close sheet on backdrop tap
 document.getElementById('mobSheet')?.addEventListener('click', e => {
   if (e.target === e.currentTarget) closeMobSheet();
+});
+
+// Shirt views: thumbnails of every view available for the current color
+function buildMobViewGrid() {
+  const grid = document.getElementById('mobViewGrid');
+  if (!grid) return;
+  const c = S.colors && S.colors[S.colorIdx];
+  const defs = [['front','Front'],['back','Back'],['side','Side'],['threeQ','3/4']];
+  const items = c ? defs.filter(([k]) => c[k]) : [];
+  if (!items.length) {
+    grid.innerHTML = '<div class="mob-empty">No other views are available for this color.</div>';
+    return;
+  }
+  grid.innerHTML = items.map(([k, label]) => `
+    <button type="button" class="mob-view-card${S.view === k ? ' active' : ''}" onclick="mobChooseView('${k}')">
+      <img src="${c[k]}" alt="${label} view" loading="lazy" onerror="this.style.visibility='hidden'">
+      <span>${label}</span>
+    </button>`).join('');
+}
+function mobChooseView(v) {
+  mobPickView(v);
+  mobShowPane('main');
+}
+
+// After artwork is picked, go back to the main section. A change event only
+// fires when a file was chosen, and the upload handler above already clears
+// the input so the same file can be picked again.
+document.getElementById('uploadInput').addEventListener('change', () => {
+  if (isMobile()) mobShowPane('main');
 });
 
 // ── MOBILE CONTEXT SHEET ─────────────────────────────────────────────────
@@ -6767,20 +6892,20 @@ function mobSelectColor(idx) {
   });
 }
 
-// ── MOBILE QUICK TEXT ADD ─────────────────────────────────────────────────
+// ── MOBILE ADD TEXT ───────────────────────────────────────────────────────
 function mobAddText() {
   const inp = document.getElementById('mobTextInput');
-  const txt = inp?.value.trim();
-  if (!txt) return;
-  // Mirror desktop add text flow by populating the desktop input and clicking add
+  if (!inp || !inp.value.trim()) { inp && inp.focus(); return; }
+  // Reuse the desktop add-text flow (handles multiple lines)
   const desktopInput = document.getElementById('textInput');
   const desktopBtn   = document.getElementById('btnAddText');
   if (desktopInput && desktopBtn) {
-    desktopInput.value = txt;
+    desktopInput.value = inp.value;
     desktopBtn.click();
   }
   inp.value = '';
-  closeMobSheet();
+  inp.blur();
+  mobShowPane('main');
   updateMobUI();
 }
 
