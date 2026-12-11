@@ -4828,9 +4828,11 @@ function drawHandles(layer) {
   ctx.fillText(dimLabel, 0, hh + 13);
 
   // Icon handle helper
+  const K = handleK(), off = 13 * K;
   function iconH(ox, oy, drawFn) {
     ctx.save();
     ctx.translate(ox, oy);
+    ctx.scale(K, K);
     ctx.shadowColor = 'rgba(0,0,0,0.22)'; ctx.shadowBlur = 3;
     ctx.beginPath(); ctx.arc(0,0,10,0,Math.PI*2);
     ctx.fillStyle = '#fff'; ctx.fill();
@@ -4843,7 +4845,7 @@ function drawHandles(layer) {
   }
 
   // Top-left: delete
-  iconH(-hw-13, -hh-13, () => {
+  iconH(-hw-off, -hh-off, () => {
     ctx.beginPath();
     ctx.moveTo(-3,-4); ctx.lineTo(3,-4);
     ctx.moveTo(-4,-4); ctx.lineTo(-4,4); ctx.lineTo(4,4); ctx.lineTo(4,-4);
@@ -4853,7 +4855,7 @@ function drawHandles(layer) {
     ctx.stroke();
   });
   // Top-center: scale height
-  iconH(0, -hh-13, () => {
+  iconH(0, -hh-off, () => {
     ctx.beginPath();
     ctx.moveTo(0,-4); ctx.lineTo(0,4);
     ctx.moveTo(-3,-2); ctx.lineTo(0,-5); ctx.lineTo(3,-2);
@@ -4861,7 +4863,7 @@ function drawHandles(layer) {
     ctx.stroke();
   });
   // Top-right: rotate
-  iconH(hw+13, -hh-13, () => {
+  iconH(hw+off, -hh-off, () => {
     ctx.beginPath();
     ctx.arc(0,0,4,-Math.PI*0.75,Math.PI*0.75); ctx.stroke();
     const ex=Math.cos(Math.PI*0.75)*4, ey=Math.sin(Math.PI*0.75)*4;
@@ -4870,7 +4872,7 @@ function drawHandles(layer) {
     ctx.stroke();
   });
   // Center-right: flip H
-  iconH(hw+13, 0, () => {
+  iconH(hw+off, 0, () => {
     ctx.beginPath();
     ctx.moveTo(-1,-3); ctx.lineTo(-1,3);
     ctx.moveTo(1,-3);  ctx.lineTo(1,3);
@@ -4879,7 +4881,7 @@ function drawHandles(layer) {
     ctx.stroke();
   });
   // Bottom-left: layer order
-  iconH(-hw-13, hh+13, () => {
+  iconH(-hw-off, hh+off, () => {
     [-3,0,3].forEach((dy,i) => {
       ctx.globalAlpha = 0.4 + i*0.3;
       ctx.beginPath(); ctx.moveTo(-4,dy); ctx.lineTo(4,dy); ctx.stroke();
@@ -4887,7 +4889,7 @@ function drawHandles(layer) {
     ctx.globalAlpha = 1;
   });
   // Bottom-right: resize
-  iconH(hw+13, hh+13, () => {
+  iconH(hw+off, hh+off, () => {
     ctx.beginPath();
     ctx.moveTo(-4,-4); ctx.lineTo(4,4);
     ctx.moveTo(1,4);   ctx.lineTo(4,4);  ctx.lineTo(4,1);
@@ -6096,22 +6098,36 @@ function canvasCoords(e) {
 // ── CANVAS INTERACTION ────────────────────────────────────────────────────
 // Replaces simple resize-only drag with full rotate/scale/flip/delete handles
 
+// Handle size: 1x on desktop; larger on phones so fingers can hit them
+function handleK() {
+  if (typeof isMobile !== 'function' || !isMobile()) return 1;
+  const r = canvas.getBoundingClientRect();
+  const disp = r.width / CANVAS_W || 0.6;          // canvas px -> screen px
+  return Math.max(1, 20 / (10 * disp));            // ~20px-radius circles on screen
+}
+
 function layerHandleHit(mx, my, l) {
+  const K = handleK(), off = 13 * K;
   const hw = l.w/2, hh = l.h/2;
   // Center of layer (l.x/y is top-left)
   const lcx = l.x + hw, lcy = l.y + hh;
   const a = (l.rotation || 0) * Math.PI / 180;
   const handles = [
-    [-hw-13, -hh-13, 'delete'],
-    [0,      -hh-13, 'scaleH'],
-    [ hw+13, -hh-13, 'rotate'],
-    [ hw+13,  0,     'flipH' ],
-    [-hw-13,  hh+13, 'layer' ],
-    [ hw+13,  hh+13, 'resize'],
-    [-hw, -hh, 'tl'], [ hw, -hh, 'tr'],
-    [ hw,  hh, 'br'], [-hw,  hh, 'bl'],
+    [-hw-off, -hh-off, 'delete'],
+    [0,       -hh-off, 'scaleH'],
+    [ hw+off, -hh-off, 'rotate'],
+    [ hw+off,  0,      'flipH' ],
+    [-hw-off,  hh+off, 'layer' ],
+    [ hw+off,  hh+off, 'resize'],
   ];
+  const tol = 16 * K;
   for (const [ox, oy, nm] of handles) {
+    const rx = lcx + ox*Math.cos(a) - oy*Math.sin(a);
+    const ry = lcy + ox*Math.sin(a) + oy*Math.cos(a);
+    if (Math.abs(mx-rx) < tol && Math.abs(my-ry) < tol) return nm;
+  }
+  // Invisible corner resize zones
+  for (const [ox, oy, nm] of [[-hw,-hh,'tl'],[hw,-hh,'tr'],[hw,hh,'br'],[-hw,hh,'bl']]) {
     const rx = lcx + ox*Math.cos(a) - oy*Math.sin(a);
     const ry = lcy + ox*Math.sin(a) + oy*Math.cos(a);
     if (Math.abs(mx-rx) < 16 && Math.abs(my-ry) < 16) return nm;
@@ -6138,6 +6154,7 @@ canvas.addEventListener('touchend',  () => { S.drag = null; });
 function mdown(e) {
   e.preventDefault();
   const { x: mx, y: my } = canvasCoords(e);
+  S._touchOnLayer = false;   // set true below if this touch grabs a handle or a layer
 
   // Admin mode: allow dragging the print zone when no layer is under cursor
   if (ADMIN_MODE && S.showPrintZone === true) {
@@ -6160,6 +6177,7 @@ function mdown(e) {
     if (sel) {
       const h = layerHandleHit(mx, my, sel);
       if (h) {
+        S._touchOnLayer = true;
         if (h === 'delete') { delSel(); return; }
         if (h === 'rotate') {
           S.drag = { type:'lrotate', ox:mx, oy:my, startRot:sel.rotation||0, cx:sel.x+sel.w/2, cy:sel.y+sel.h/2 };
@@ -6185,6 +6203,7 @@ function mdown(e) {
   for (let i = S.layers.length-1; i >= 0; i--) {
     if (layerBodyHit(mx, my, S.layers[i])) {
       const hit = S.layers[i];
+      S._touchOnLayer = true;
       S.activeLayer = hit.id;
       S.drag = { type:'lmove', ox:mx-hit.x, oy:my-hit.y };
       renderLayerList(); syncT(); drawAll();
@@ -7048,6 +7067,7 @@ function mobAddText() {
 // ── MOBILE LAYER HANDLES ─────────────────────────────────────────────────
 function updateMobHandles() {
   const handlesDiv = document.getElementById('layerHandles');
+  if (handlesDiv) { handlesDiv.innerHTML = ''; return; } // large floating buttons removed: the on-canvas handles are used instead
   if (!handlesDiv || !isMobile()) { if(handlesDiv) handlesDiv.innerHTML=''; return; }
 
   const l = S.layers.find(x => x.id === S.activeLayer);
@@ -7146,6 +7166,7 @@ buildOutlineSwatchGrids();
 // Deselect on canvas background tap (mobile)
 canvas.addEventListener('touchend', e => {
   if (!isMobile()) return;
+  if (S._touchOnLayer) { S._touchOnLayer = false; return; }  // finished dragging a handle/layer: keep it selected
   const t = e.changedTouches[0];
   const { x, y } = canvasCoords({ clientX: t.clientX, clientY: t.clientY });
   const hit = [...S.layers].reverse().find(l => {
