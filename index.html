@@ -940,10 +940,11 @@ select.field { cursor:pointer; }
 .mob-layer-list { display:flex; flex-direction:column; gap:8px; }
 .mob-layer-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border:2px solid var(--border); border-radius:12px; background:#fff; }
 .mob-layer-row.active { border-color:var(--red); background:var(--red-dim); }
-.mob-layer-thumb { width:44px; height:44px; flex:none; border-radius:8px; background:#e9e9e9 center/contain no-repeat; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.2rem; color:var(--txt2); }
+.mob-layer-thumb { width:40px; height:40px; flex:none; border-radius:8px; background:#e9e9e9 center/contain no-repeat; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.2rem; color:var(--txt2); }
 .mob-layer-name { flex:1; min-width:0; font-size:.85rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.mob-layer-btns { display:flex; gap:6px; flex:none; }
-.mob-layer-btn { width:40px; height:40px; border:1.5px solid var(--border); border-radius:10px; background:#fff; font-size:1rem; color:var(--txt); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.mob-layer-btns { display:flex; gap:5px; flex:none; }
+.mob-layer-btn.del { color:#e53935; border-color:#f3c3c1; }
+.mob-layer-btn { width:36px; height:40px; border:1.5px solid var(--border); border-radius:10px; background:#fff; font-size:1rem; color:var(--txt); cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .mob-layer-btn:active:not(:disabled) { background:var(--red-dim); border-color:var(--red); }
 .mob-layer-btn:disabled { opacity:.3; }
 .mob-empty { grid-column:1 / -1; text-align:center; padding:20px 0; font-size:.8rem; color:var(--txt3); }
@@ -6773,6 +6774,13 @@ function moveLayer(id, dir) {
   drawAll(); buildMobLayerList();
   if (typeof renderLayerList === 'function') renderLayerList();
 }
+function mobDeleteLayer(id) {
+  S.layers = S.layers.filter(l => l.id !== id);
+  if (S.activeLayer === id) S.activeLayer = null;
+  drawAll(); buildMobLayerList(); updateMobUI();
+  if (typeof renderLayerList === 'function') renderLayerList();
+  if (typeof syncT === 'function') syncT();
+}
 function mobSelectLayer(id) {
   S.activeLayer = id; drawAll(); buildMobLayerList(); updateMobUI();
   if (typeof renderLayerList === 'function') renderLayerList();
@@ -6795,6 +6803,7 @@ function buildMobLayerList() {
         <button type="button" class="mob-layer-btn" aria-label="Send backward" onclick="moveLayer(${l.id},'down')" ${i === 0 ? 'disabled' : ''}>▼</button>
         <button type="button" class="mob-layer-btn" aria-label="Bring to front" onclick="moveLayer(${l.id},'front')" ${i === n - 1 ? 'disabled' : ''}>⤒</button>
         <button type="button" class="mob-layer-btn" aria-label="Send to back" onclick="moveLayer(${l.id},'back')" ${i === 0 ? 'disabled' : ''}>⤓</button>
+        <button type="button" class="mob-layer-btn del" aria-label="Remove layer" onclick="mobDeleteLayer(${l.id})">✕</button>
       </div></div>`;
   }).join('');
 }
