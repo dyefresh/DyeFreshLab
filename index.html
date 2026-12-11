@@ -5856,7 +5856,7 @@ function apH(v) {
 }
 function apRo(v) {
   const l = S.layers.find(x => x.id === S.activeLayer); if (!l) return;
-  l.rotation = parseInt(v, 10);
+  l.rotation = l.rot = parseInt(v, 10);
   const vRo=document.getElementById('vRo'); if(vRo) vRo.textContent=l.rotation+'°';
   drawAll();
 }
@@ -6942,7 +6942,7 @@ function mobSyncCtx() {
   const mobSlRo = document.getElementById('mobSlRo');
   const mobVRo  = document.getElementById('mobVRo');
   if (mobSlRo && mobVRo && l) {
-    const deg = Math.round((l.rot || l.rotation || 0) * 180 / Math.PI);
+    const deg = Math.round(l.rotation || l.rot || 0);
     mobSlRo.value = deg; mobVRo.textContent = deg + '°';
   }
   // Opacity
@@ -7086,22 +7086,27 @@ function updateMobHandles() {
 
   // Rotate handle drag
   const rotHandle = document.getElementById('mobRotHandle');
-  let startAngle = 0, startRot = 0;
+  let startAngle = 0, startRot = 0, moved = false;
+  const angleAt = t => Math.atan2(t.clientY - rect.top - cy, t.clientX - rect.left - cx);
   rotHandle?.addEventListener('touchstart', e => {
     e.preventDefault();
-    const t = e.touches[0];
-    startAngle = Math.atan2(t.clientY - rect.top - cy, t.clientX - rect.left - cx);
-    startRot   = l.rot || l.rotation || 0;
-  });
+    moved = false;
+    startAngle = angleAt(e.touches[0]);
+    startRot   = l.rotation || l.rot || 0;   // degrees
+  }, { passive:false });
   rotHandle?.addEventListener('touchmove', e => {
     e.preventDefault();
-    const t = e.touches[0];
-    const angle = Math.atan2(t.clientY - rect.top - cy, t.clientX - rect.left - cx);
-    l.rot = l.rotation = startRot + (angle - startAngle);
-    drawAll(); updateMobHandles(); mobSyncCtx();
-    const deg = Math.round(l.rot * 180/Math.PI);
-    const vRo = document.getElementById('vRo'); if(vRo) vRo.textContent = deg+'°';
-  });
+    moved = true;
+    const deg = startRot + (angleAt(e.touches[0]) - startAngle) * 180 / Math.PI;
+    l.rotation = l.rot = Math.round(((deg + 180) % 360 + 360) % 360 - 180);
+    drawAll(); mobSyncCtx();
+  }, { passive:false });
+  // A plain tap (no drag) opens the Rotate slider
+  rotHandle?.addEventListener('touchend', e => {
+    e.preventDefault();
+    if (!moved) openMobRotate();
+  }, { passive:false });
+  rotHandle?.addEventListener('click', () => { if (!('ontouchstart' in window)) openMobRotate(); });
 }
 
 // ── UPDATE MOBILE UI STATE ────────────────────────────────────────────────
