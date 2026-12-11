@@ -1571,7 +1571,7 @@ select.field { cursor:pointer; }
 
     <!-- MAIN SECTION: all tabs -->
     <div class="mob-pane active" id="mobPane-main">
-      <div class="mob-sheet-title">Add to Your Design</div>
+      <div class="mob-sheet-title" id="mobSheetTitle">Add to the Front view</div>
       <div class="mob-tab-grid">
         <button type="button" class="mob-tab" onclick="mobOpenTab('text')">
           <span class="sh-icon">T</span><span>Add Text</span>
@@ -1621,7 +1621,7 @@ select.field { cursor:pointer; }
         <button type="button" class="mob-back" onclick="mobBackToMain()">← Back</button>
         <span class="mob-pane-title">Layers</span>
       </div>
-      <div class="mob-layer-hint">Top of the list sits in front. Use the arrows to move a layer.</div>
+      <div class="mob-layer-hint">Layers on this view. Top of the list sits in front.</div>
       <div id="mobLayerList" class="mob-layer-list"></div>
     </div>
 
@@ -4014,7 +4014,8 @@ const S = {
   colorIdx: 0,        // active color index
   view: 'front',      // 'front'|'back'|'side'
   garmentImg: null,   // HTMLImageElement of current garment photo
-  layers: [],         // [{id, type:'text'|'img', ...}]
+  layers: [],         // layers of the CURRENT view [{id, type:'text'|'img', ...}]
+  viewLayers: {},     // saved layers for the other views, keyed by view name
   activeLayer: null,  // layer id
   dragging: false,
   dragOffX: 0, dragOffY: 0,
@@ -4023,6 +4024,26 @@ const S = {
   pzY: null,  // print zone Y (null = use default)
   drag: null, // current drag descriptor
 };
+
+// ── PER-VIEW LAYERS ───────────────────────────────────────────────────────
+// S.layers always holds the layers of the view being edited. The other views'
+// layers are parked in S.viewLayers. Change views only through this helper.
+const VIEW_LABELS = { front:'Front', back:'Back', side:'Side', threeQ:'3/4' };
+function setViewKeepingLayers(newView) {
+  if (newView === S.view) return;
+  S.viewLayers[S.view] = S.layers;
+  S.layers = S.viewLayers[newView] || [];
+  S.viewLayers[newView] = S.layers;
+  S.activeLayer = null;
+  S.view = newView;
+}
+// All views that have artwork: [{view, layers}] (current view read from S.layers)
+function designedViews() {
+  const all = { ...S.viewLayers, [S.view]: S.layers };
+  return ['front','back','side','threeQ']
+    .filter(v => all[v] && all[v].length)
+    .map(v => ({ view: v, layers: all[v] }));
+}
 
 // ── CANVAS SETUP ──────────────────────────────────────────────────────────
 const canvas = document.getElementById('labCanvas');
@@ -4172,7 +4193,7 @@ function updateViewTabs() {
     btn.style.display = avail[view] ? '' : 'none';
     // If current active view is no longer available, reset to front
     if (S.view === view && !avail[view]) {
-      S.view = 'front';
+      setViewKeepingLayers('front');
       btn.classList.remove('active');
       vt.querySelector('[data-view="front"]').classList.add('active');
     }
@@ -5141,14 +5162,24 @@ function refreshInventory() {
   loadInventory(color);
 }
 
+function refreshAfterViewChange() {
+  if (typeof renderLayerList === 'function') renderLayerList();
+  if (typeof syncT === 'function') syncT();
+  if (typeof updateMobUI === 'function') updateMobUI();
+  const t = document.getElementById('mobSheetTitle');
+  if (t) t.textContent = 'Add to the ' + (VIEW_LABELS[S.view] || 'Front') + ' view';
+  if (typeof buildMobLayerList === 'function') buildMobLayerList();
+}
+
 // ── VIEW TABS ─────────────────────────────────────────────────────────────
 document.getElementById('viewTabs').addEventListener('click', e => {
   const btn = e.target.closest('.view-tab');
   if (!btn) return;
-  S.view = btn.dataset.view;
+  setViewKeepingLayers(btn.dataset.view);
   document.querySelectorAll('.view-tab').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   loadGarmentImage(null);
+  refreshAfterViewChange();
 });
 
 // ── TEXT TOOL ─────────────────────────────────────────────────────────────
@@ -6424,6 +6455,15 @@ document.getElementById('btnSubmitQuote').addEventListener('click', async () => 
   const previewDataUrl = canvas.toDataURL('image/jpeg', 0.7);
   S.activeLayer = prev; drawAll();
 
+  // Every view that has artwork goes with the order (front, back, side...)
+  let viewList = designedViews();
+  if (!viewList.length) viewList = [{ view: S.view, layers: S.layers }];
+  const previews = {};
+  for (const v of viewList) {
+    const d = await renderViewPreview(v.view);
+    if (d) previews[v.view] = d;
+  }
+
   const payload = {
     firstName:     first,
     lastName:      last,
@@ -6436,7 +6476,11 @@ document.getElementById('btnSubmitQuote').addEventListener('click', async () => 
     product:       productName,
     style:         document.getElementById('prodStyle').textContent,
     color:         color ? color.name : '',
-    preview:       previewDataUrl,
+    preview:       previews.front || Object.values(previews)[0] || previewDataUrl,
+    previews,                                   // {front:dataUrl, back:dataUrl, ...}
+    viewsDesigned: viewList.map(v => VIEW_LABELS[v.view]).join(', '),
+    designSummary: designSummaryText(viewList),
+    designs:       viewList.map(v => ({ view: VIEW_LABELS[v.view], layers: v.layers.map(describeLayer) })),
   };
 
   const btn = document.getElementById('btnSubmitQuote');
@@ -6497,6 +6541,52 @@ drawAll();
 function isMobile() { return window.innerWidth <= 700; }
 
 // Named functions used by mobile toolbar (inline onclick)
+
+// ── PER-VIEW EXPORT / ORDER HELPERS ───────────────────────────────────────
+function loadImgPlain(url) {
+  return new Promise(res => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    const t = setTimeout(() => res(null), 8000);
+    im.onload  = () => { clearTimeout(t); res(im); };
+    im.onerror = () => { clearTimeout(t); res(null); };
+    im.src = url;
+  });
+}
+// Garment photo + that view's artwork as a JPEG data URL (current state is restored)
+async function renderViewPreview(view) {
+  const viewUrl = (() => {
+    const c = S.colors[S.colorIdx]; if (!c) return null;
+    return (view === 'back' ? c.back : view === 'side' ? c.side : view === 'threeQ' ? c.threeQ : c.front) || c.front || null;
+  })();
+  let img = null;
+  if (viewUrl) img = (imgCache[viewUrl] && imgCache[viewUrl] !== 'loading') ? imgCache[viewUrl] : await loadImgPlain(viewUrl);
+  const saved = { view:S.view, layers:S.layers, img:S.garmentImg, active:S.activeLayer, zone:S.showPrintZone };
+  const layers = (view === S.view) ? S.layers : (S.viewLayers[view] || []);
+  let out = null;
+  try {
+    S.view = view; S.layers = layers; S.activeLayer = null; S.showPrintZone = false;
+    S.garmentImg = img || S.garmentImg;
+    drawAll();
+    out = canvas.toDataURL('image/jpeg', 0.7);
+  } catch (e) { out = null; }
+  S.view = saved.view; S.layers = saved.layers; S.activeLayer = saved.active;
+  S.showPrintZone = saved.zone; S.garmentImg = saved.img;
+  drawAll();
+  return out;
+}
+function describeLayer(l) {
+  const inch = v => +(v / PRINT_PX_PER_INCH).toFixed(2);
+  if (l.type === 'text') {
+    return { type:'text', text:l.text, font:l.font, color:l.color,
+      bold:!!l.bold, italic:!!l.italic, widthIn:inch(l.w), heightIn:inch(l.h) };
+  }
+  return { type:'image', name:l.label || 'artwork', widthIn:inch(l.w), heightIn:inch(l.h) };
+}
+function designSummaryText(list) {
+  return list.map(d => (VIEW_LABELS[d.view] || d.view) + ': ' + d.layers.map(l =>
+    l.type === 'text' ? `text "${l.text}" (${l.font}, ${l.color})` : `artwork ${l.label || ''}`.trim()).join('; ')).join(' | ');
+}
+
 function downloadCanvas() { downloadPreview(); }
 
 // ── HI-RES PRINT EXPORT (300 DPI) ────────────────────────────────────────
@@ -6737,6 +6827,18 @@ function downloadPreview() {
         hiLink.click();
       }, 400);
     }
+    // Other views that have artwork: preview + 300 DPI print file for each
+    designedViews().filter(v => v.view !== S.view).forEach((v, i) => {
+      setTimeout(async () => {
+        const prevUrl = await renderViewPreview(v.view);
+        if (prevUrl) { const a = document.createElement('a'); a.download = `${baseName}-${v.view}-preview.jpg`; a.href = prevUrl; a.click(); }
+        const keep = S.layers; S.layers = v.layers;
+        const hi = renderHiResPrintArtwork();
+        S.layers = keep;
+        const b2 = document.createElement('a'); b2.download = `${baseName}-${v.view}-print-300dpi.png`; b2.href = hi;
+        setTimeout(() => b2.click(), 400);
+      }, 900 * (i + 1));
+    });
   };
   img.src = garmentDataUrl;
 }
@@ -6841,7 +6943,7 @@ function buildMobViewGrid() {
   grid.innerHTML = items.map(([k, label]) => `
     <button type="button" class="mob-view-card${S.view === k ? ' active' : ''}" onclick="mobChooseView('${k}')">
       <img src="${c[k]}" alt="${label} view" loading="lazy" onerror="this.style.visibility='hidden'">
-      <span>${label}</span>
+      <span>${label}${(() => { const n = (k === S.view ? S.layers : (S.viewLayers[k] || [])).length; return n ? ' · ' + n + (n === 1 ? ' layer' : ' layers') : ''; })()}</span>
     </button>`).join('');
 }
 function mobChooseView(v) {
@@ -7014,7 +7116,8 @@ function mobPickView(v) {
   if (btn) btn.click();
   else {
     // Fallback: set directly
-    S.view = v;
+    setViewKeepingLayers(v);
+    refreshAfterViewChange();
     const c = S.colors[S.colorIdx];
     if (c) { S.img = v === 'back' ? c.imgBack : v === 'side' ? c.imgSide : c.img; }
     drawAll();
