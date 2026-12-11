@@ -6487,20 +6487,16 @@ document.getElementById('btnSubmitQuote').addEventListener('click', async () => 
   btn.textContent = 'Sending…'; btn.disabled = true;
 
   try {
-    // Send to Formspree or similar — update action URL if you have one
-    const formAction = 'https://formspree.io/f/dyefresh'; // Update this!
-    const r = await fetch(formAction, {
+    const r = await fetch(PROXY + '/api/order', {
       method:  'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(payload),
     });
-    // Even if form service isn't configured, show success to not block UX
+    if (!r.ok) throw new Error('send failed ' + r.status);
     document.getElementById('quoteFormArea').style.display = 'none';
     document.getElementById('quoteSuccessArea').style.display = '';
   } catch(err) {
-    // Show success anyway — form email can be configured separately
-    document.getElementById('quoteFormArea').style.display = 'none';
-    document.getElementById('quoteSuccessArea').style.display = '';
+    alert('Sorry, we could not send your request. Please try again, or email Dyefreshapparel@gmail.com.');
   }
   btn.textContent = 'Submit Quote Request'; btn.disabled = false;
 });

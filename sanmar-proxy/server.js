@@ -61,7 +61,7 @@ app.use(cors({
     }
   }
 }));
-app.use(express.json());
+app.use(express.json({ limit: '25mb' })); // order mockups arrive as base64 images
 
 // ─── SOAP HELPER ─────────────────────────────────────────────────────────────
 // SOAPAction must be empty string per WSDL binding definition
@@ -235,6 +235,58 @@ function extractInventory(invResponse, targetColor) {
 }
 
 // ─── ROUTES ──────────────────────────────────────────────────────────────────
+
+
+// ─── ORDER / QUOTE EMAIL ─────────────────────────────────────────────────────
+// Design Lab posts the quote form here; we email it (mockups attached) via Resend.
+// Env: RESEND_API_KEY (required), ORDER_TO_EMAIL, ORDER_FROM_EMAIL (optional)
+const escHtml = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+app.post('/api/order', async (req, res) => {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return res.status(500).json({ ok: false, error: 'Email is not configured' });
+  const o = req.body || {};
+  if (!o.firstName || !o.lastName || !/^\S+@\S+\.\S+$/.test(o.email || '')) {
+    return res.status(400).json({ ok: false, error: 'Name and a valid email are required' });
+  }
+  const to   = process.env.ORDER_TO_EMAIL   || 'Dyefreshapparel@gmail.com';
+  const from = process.env.ORDER_FROM_EMAIL || 'DyeFresh Orders <onboarding@resend.dev>';
+
+  const attachments = [];
+  for (const [view, data] of Object.entries(o.previews || {})) {
+    const m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(data || '');
+    if (m) attachments.push({ filename: `${String(view).replace(/[^a-z0-9]/gi,'')}-view.${m[1] === 'png' ? 'png' : 'jpg'}`, content: m[2] });
+  }
+  const row = (k, v) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${k}</td><td style="padding:4px 0"><b>${escHtml(v) || '—'}</b></td></tr>`;
+  const layersHtml = (Array.isArray(o.designs) ? o.designs : []).map(d =>
+    `<p style="margin:12px 0 2px"><b>${escHtml(d.view)} view</b></p><ul style="margin:0">` +
+    (d.layers || []).map(l => l.type === 'text'
+      ? `<li>Text "${escHtml(l.text)}" — ${escHtml(l.font)}, ${escHtml(l.color)}, ${escHtml(l.widthIn)}" wide</li>`
+      : `<li>Artwork ${escHtml(l.name)} — ${escHtml(l.widthIn)}" × ${escHtml(l.heightIn)}"</li>`).join('') + '</ul>').join('');
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px">
+    <h2 style="margin:0 0 8px">New quote request</h2>
+    <table>${row('Customer', o.firstName + ' ' + o.lastName)}${row('Email', o.email)}${row('Phone', o.phone)}
+    ${row('Product', o.product)}${row('Style', o.style)}${row('Color', o.color)}
+    ${row('Quantity', o.totalQuantity)}${row('Sizes', o.sizes)}${row('Needed by', o.neededBy)}${row('Views designed', o.viewsDesigned)}</table>
+    <p><b>Notes:</b> ${escHtml(o.notes) || '—'}</p>${layersHtml}
+    <p style="color:#888">Mockups for each designed view are attached.</p></div>`;
+
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from, to: [to], reply_to: o.email,
+        subject: `Quote request: ${o.product || 'Custom apparel'} — ${o.firstName} ${o.lastName}`,
+        html, attachments,
+      }),
+    });
+    if (!r.ok) { console.error('Resend error', r.status, await r.text()); return res.status(502).json({ ok: false, error: 'Email provider rejected the message' }); }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('Order email failed', e.message);
+    res.status(502).json({ ok: false, error: 'Could not send email' });
+  }
+});
 
 app.get('/health', (req, res) => res.json({ ok: true, ts: new Date().toISOString() }));
 
